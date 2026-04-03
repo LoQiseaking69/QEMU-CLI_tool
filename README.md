@@ -1,68 +1,74 @@
-Here’s a professional README for your `qemu-setup.sh` CLI toolkit:
-
----
-
 # QEMU CLI VM Toolkit
-**Description:**
-A professional, interactive CLI toolkit for managing QEMU/KVM virtual machines. Supports creating disks, booting VMs from ISO, snapshots, OVA import, networking, and more — all via a simple menu or shell commands.
+
+A robust, interactive CLI toolkit for managing QEMU/KVM virtual machines.
+Create disks, boot from ISO, manage snapshots, import OVA files, and more —
+all from a single menu or as shell functions.
 
 ---
 
 ## Features
 
-* Create and manage QCOW2 VM disks.
-* Boot VMs from ISO or pre-installed disks.
-* Rescue boot a VM using ISO.
-* Take snapshots, list snapshots, and revert to snapshots.
-* Import and boot OVA files directly.
-* Interactive CLI menu for ease of use.
-* Fully scriptable via CLI functions and aliases.
-* Supports automated and manual VM management.
-* Networking enabled by default for VMs.
-* Configurable RAM and CPU cores per VM.
+- Create and manage QCOW2 VM disk images.
+- Boot VMs from ISO or pre-installed disks.
+- Rescue-boot a VM using an ISO.
+- Take, list, and revert snapshots.
+- Import and boot OVA files directly (VMDK → QCOW2 conversion).
+- Delete VMs and inspect disk images.
+- Interactive CLI menu **and** direct shell functions.
+- Automatic KVM detection with graceful software-emulation fallback.
+- Modern `virtio-net` networking enabled by default.
+- Configurable RAM, CPU cores, and storage directory per session.
+- Input validation for names, sizes, RAM, and CPU values.
+- Coloured output for clear feedback.
 
 ---
 
-## Installation
+## Quick Start
 
-1. Download the script:
+### 1. Install dependencies (one-time)
 
 ```bash
-git clone https://Github.com/LoQiseaking69/QEMU-CLI_tool.git
-
-chmod +x ~/qemu-set.sh
+git clone https://github.com/LoQiseaking69/QEMU-CLI_tool.git
+cd QEMU-CLI_tool
+chmod +x qemu-set.sh
+./qemu-set.sh --install
 ```
 
-2. Run the installer:
+The `--install` flag updates packages and installs QEMU/KVM, libvirt,
+bridge-utils, 7-zip, and related tools.
+
+### 2. Launch the toolkit
 
 ```bash
 ./qemu-set.sh
 ```
 
-The script will:
-
-* Update packages and install QEMU/KVM dependencies (`qemu-kvm`, `qemu-utils`, `virt-manager`, `libvirt`, `bridge-utils`, `tar`, `p7zip-full`, `bsdtar`).
-* Verify QEMU installation.
-* Create a VM directory at `~/VMs`.
-* Add CLI functions and aliases to your `.bashrc`.
-* Launch the interactive CLI menu.
+This opens the interactive menu. No installation step is run unless you
+explicitly pass `--install`.
 
 ---
 
 ## CLI Commands
 
-| Command                                  | Description                          |
-| ---------------------------------------- | ------------------------------------ |
-| `newdisk <name> <sizeGB>`                | Create a new disk only               |
-| `iso <vm> <iso> <sizeGB> [RAM_MB] [CPU]` | Create disk and boot ISO installer   |
-| `runvm <vm> [RAM_MB] [CPU]`              | Boot installed VM                    |
-| `rescuevm <vm> <iso> [RAM_MB] [CPU]`     | Boot VM with ISO attached            |
-| `snap <vm> <snapname>`                   | Create snapshot                      |
-| `listsnap <vm>`                          | List snapshots of VM                 |
-| `revertsnap <vm> <snapname>`             | Restore snapshot                     |
-| `listvms`                                | List all VM disks                    |
-| `ova-run <path-to-ova>`                  | Import and boot an OVA automatically |
-| `qemu-help`                              | Display help and examples            |
+These functions are defined inside the script and available from the
+interactive menu or when the script is sourced (`source qemu-set.sh`).
+
+| Command | Description |
+| ----------------------------------------- | ---------------------------------------- |
+| `newdisk <name> <sizeGB>` | Create a new QCOW2 disk |
+| `bootiso <vm> <iso> <sizeGB> [RAM] [CPU]` | Create disk + boot ISO installer |
+| `runvm <vm> [RAM] [CPU]` | Boot an installed VM |
+| `rescuevm <vm> <iso> [RAM] [CPU]` | Boot VM with rescue ISO attached |
+| `create_snap <vm> <snapname>` | Create a snapshot |
+| `listsnap <vm>` | List snapshots |
+| `revertsnap <vm> <snapname>` | Revert to a snapshot |
+| `deletevm <vm>` | Delete a VM disk (with confirmation) |
+| `vminfo <vm>` | Show disk info (format, size, snapshots) |
+| `listvms` | List all VM disks |
+| `ova_run <path-to-ova>` | Import and boot an OVA file |
+| `qemu_help` | Display help and examples |
+
+> **Defaults:** RAM = 2048 MB, CPU = 2 cores.
 
 ---
 
@@ -73,7 +79,7 @@ The script will:
 newdisk testvm 15
 
 # Boot an ISO installer
-iso ubuntu-vm ubuntu-22.04.iso 20 4096 4
+bootiso ubuntu-vm ubuntu-22.04.iso 20 4096 4
 
 # Boot an existing VM
 runvm ubuntu-vm 4096 4
@@ -82,41 +88,63 @@ runvm ubuntu-vm 4096 4
 rescuevm ubuntu-vm ubuntu.iso
 
 # Snapshot operations
-snap ubuntu-vm before-update
+create_snap ubuntu-vm before-update
 listsnap ubuntu-vm
 revertsnap ubuntu-vm before-update
+
+# Inspect or delete a VM
+vminfo ubuntu-vm
+deletevm old-vm
 
 # List all VMs
 listvms
 
 # Import and boot OVA
-ova-run ~/Downloads/Parrot-security.ova
+ova_run ~/Downloads/Parrot-security.ova
+```
+
+---
+
+## Configuration
+
+| Variable | Default | Purpose |
+| -------------- | ---------- | --------------------------------- |
+| `QEMU_VM_DIR` | `~/VMs` | Directory for VM disk images |
+
+Set `QEMU_VM_DIR` before running the script to change where disks are stored:
+
+```bash
+export QEMU_VM_DIR=/mnt/data/VMs
+./qemu-set.sh
 ```
 
 ---
 
 ## OVA Support
 
-* Handles `.ova` extraction using `7z` or `bsdtar`.
-* Converts `.vmdk` disk inside OVA to QCOW2 format for QEMU.
-* Boots the imported VM automatically.
+- Extracts `.ova` archives using `7z` or `bsdtar`.
+- Converts the `.vmdk` disk inside the OVA to QCOW2 format.
+- Boots the imported VM automatically.
+- Temporary extraction files are cleaned up even if conversion fails.
 
 ---
 
 ## Requirements
 
-* Linux (Debian/Ubuntu recommended)
-* QEMU/KVM (`qemu-system-x86_64`)
-* Sufficient RAM and disk space for VMs
-* Optional: `virt-manager` for GUI management
+- Linux (Debian/Ubuntu recommended)
+- QEMU/KVM (`qemu-system-x86_64`)
+- Sufficient RAM and disk space for VMs
+- Optional: `virt-manager` for GUI management
 
 ---
 
 ## Notes
 
-* VM storage path: `~/VMs` by default.
-* Default RAM: 2048 MB, default CPU cores: 2 (configurable per VM).
-* Running `ova-run` may require several GB of temporary disk space.
-* Networking is enabled for all VMs by default (`-net nic -net user`).
+- KVM is auto-detected; if `/dev/kvm` is not accessible, VMs fall back to
+  software emulation with a warning.
+- All variables are quoted and validated — the script is ShellCheck-clean.
+- The interactive menu no longer shadows function names with `read` variables.
+- `set -e` has been replaced with `set -o pipefail` so the interactive loop
+  does not exit on the first non-zero return.
 
 ---
