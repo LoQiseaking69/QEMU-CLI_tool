@@ -25,26 +25,51 @@ all from a single menu or as shell functions.
 
 ## Quick Start
 
-### 1. Install dependencies (one-time)
+### Option A — Standalone installer (recommended)
+
+Download and run **`install-qemu-cli.sh`** from anywhere. It clones the
+repository into a temporary directory, installs the toolkit as a pip package,
+and cleans up automatically.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/LoQiseaking69/QEMU-CLI_tool/main/install-qemu-cli.sh -o install-qemu-cli.sh
+chmod +x install-qemu-cli.sh
+./install-qemu-cli.sh
+```
+
+> **Prerequisites:** `git`, `python3`, and `pip` must be available on the system.
+
+After installation the **`qemu-cli`** command is available system-wide
+(or inside the active virtualenv):
+
+```bash
+qemu-cli              # interactive menu
+qemu-cli --help       # show help
+qemu-cli --install    # install QEMU/KVM system dependencies
+```
+
+### Option B — pip install from a local clone
+
+```bash
+git clone https://github.com/LoQiseaking69/QEMU-CLI_tool.git
+cd QEMU-CLI_tool
+pip install .
+qemu-cli
+```
+
+### Option C — Run the script directly (no pip)
 
 ```bash
 git clone https://github.com/LoQiseaking69/QEMU-CLI_tool.git
 cd QEMU-CLI_tool
 chmod +x qemu-set.sh
-./qemu-set.sh --install
+./qemu-set.sh --install   # one-time: install QEMU/KVM system packages
+./qemu-set.sh             # launch the interactive menu
 ```
 
 The `--install` flag updates packages and installs QEMU/KVM, libvirt,
-bridge-utils, 7-zip, and related tools.
-
-### 2. Launch the toolkit
-
-```bash
-./qemu-set.sh
-```
-
-This opens the interactive menu. No installation step is run unless you
-explicitly pass `--install`.
+bridge-utils, 7-zip, and related tools. No installation step is run
+unless you explicitly pass `--install`.
 
 ---
 
@@ -135,6 +160,21 @@ export QEMU_VM_DIR=/mnt/data/VMs
 - QEMU/KVM (`qemu-system-x86_64`)
 - Sufficient RAM and disk space for VMs
 - Optional: `virt-manager` for GUI management
+
+For the pip-based install methods (Options A & B):
+
+- Python ≥ 3.8
+- `git` and `pip`
+
+---
+
+## Uninstalling
+
+If installed via pip (Options A or B):
+
+```bash
+pip uninstall qemu-cli-tool
+```
 
 ---
 
