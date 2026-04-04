@@ -1,0 +1,12 @@
+MANIFEST.in
+README.md
+pyproject.toml
+qemu_cli_tool/__init__.py
+qemu_cli_tool/__main__.py
+qemu_cli_tool/cli.py
+qemu_cli_tool/qemu-set.sh
+qemu_cli_tool.egg-info/PKG-INFO
+qemu_cli_tool.egg-info/SOURCES.txt
+qemu_cli_tool.egg-info/dependency_links.txt
+qemu_cli_tool.egg-info/entry_points.txt
+qemu_cli_tool.egg-info/top_level.txt

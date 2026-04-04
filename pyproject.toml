@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qemu-cli-tool"
+version = "1.0.0"
+description = "A robust, interactive CLI toolkit for managing QEMU/KVM virtual machines."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.8"
+keywords = ["qemu", "kvm", "virtual-machine", "cli"]
+
+[project.scripts]
+qemu-cli = "qemu_cli_tool.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["qemu_cli_tool*"]
+
+[tool.setuptools.package-data]
+qemu_cli_tool = ["qemu-set.sh"]

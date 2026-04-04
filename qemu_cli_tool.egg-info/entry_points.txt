@@ -1,0 +1,2 @@
+[console_scripts]
+qemu-cli = qemu_cli_tool.cli:main
