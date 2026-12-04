@@ -4,12 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qemu-cli-tool"
-version = "1.0.0"
-description = "A robust, interactive CLI toolkit for managing QEMU/KVM virtual machines."
+version = "2.0.0"
+description = "Interactive QEMU/KVM toolkit plus a disposable-instance engine and HTTP agent (SephOS / Tulpa sandboxes for LoQi)."
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.8"
-keywords = ["qemu", "kvm", "virtual-machine", "cli"]
+requires-python = ">=3.9"
+keywords = ["qemu", "kvm", "virtual-machine", "cli", "sandbox", "sephos", "tulpa"]
+
+[project.optional-dependencies]
+agent = ["aiohttp>=3.9"]
+test = ["pytest>=7", "pytest-aiohttp>=1.0", "aiohttp>=3.9"]
 
 [project.scripts]
 qemu-cli = "qemu_cli_tool.cli:main"
@@ -19,3 +23,7 @@ include = ["qemu_cli_tool*"]
 
 [tool.setuptools.package-data]
 qemu_cli_tool = ["qemu-set.sh"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

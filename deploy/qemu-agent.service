@@ -1,0 +1,31 @@
+# /etc/systemd/system/qemu-agent.service
+# Disposable-instance agent for LoQi (SephOS / Tulpa sandboxes).
+#   sudo useradd --system --create-home --groups kvm qemu-agent
+#   sudo install -d -o qemu-agent /srv/vms /var/lib/qemu-cli
+#   echo "QEMU_AGENT_TOKEN=$(openssl rand -hex 32)" | sudo tee /etc/qemu-agent.env
+#   sudo systemctl enable --now qemu-agent
+[Unit]
+Description=QEMU CLI agent (LoQi instance provider)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=qemu-agent
+Group=kvm
+EnvironmentFile=/etc/qemu-agent.env
+Environment=QEMU_VM_DIR=/srv/vms
+Environment=QEMU_CLI_STATE_DIR=/var/lib/qemu-cli
+Environment=QEMU_AGENT_MAX_INSTANCES=8
+ExecStart=/usr/local/bin/qemu-cli agent serve --host 0.0.0.0 --port 8787 \
+  --tls-cert /etc/qemu-agent/tls.crt --tls-key /etc/qemu-agent/tls.key
+# QEMU daemonizes; keep its children when the agent restarts so live
+# sandboxes survive an agent upgrade.
+KillMode=process
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/vms /var/lib/qemu-cli
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
