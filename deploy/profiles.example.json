@@ -1,0 +1,21 @@
+{
+  "profiles": [
+    {
+      "key": "sephos-track-a",
+      "base_image": "/srv/vms/sephos/sephos-track-a-2026.12.qcow2",
+      "firmware": "/usr/share/ovmf/OVMF.fd"
+    },
+    {
+      "key": "rpi-style-arm64",
+      "label": "Generic ARM64 SBC (virt) for Tulpa robotics",
+      "arch": "aarch64",
+      "machine": "virt",
+      "cpu_model": "cortex-a72",
+      "firmware": "/usr/share/qemu-efi-aarch64/QEMU_EFI.fd",
+      "base_image": "tulpa-arm64.qcow2",
+      "cloud_init": true,
+      "default_network": "user",
+      "tags": ["tulpa", "arm64", "sbc"]
+    }
+  ]
+}

@@ -164,8 +164,84 @@ export QEMU_VM_DIR=/mnt/data/VMs
 
 For the pip-based install methods (Options A & B):
 
-- Python ≥ 3.8
+- Python ≥ 3.9 (`aiohttp` for the agent)
 - `git` and `pip`
+
+---
+
+## Instance engine & agent (v2)
+
+Version 2 adds a non-interactive engine for **disposable instances**: each one
+boots from a read-only base image through a private copy-on-write overlay, has
+a serial console socket and a QMP control socket, and is torn down when its
+TTL runs out. The interactive menu above is unchanged.
+
+LoQi uses this (through the agent) to spawn **SephOS** and **Tulpa** sandboxes:
+issue reproduction VMs, developer VMs, and try-before-you-buy board emulation.
+
+```bash
+pip install '.[agent]'
+
+qemu-cli profiles                       # what can boot, and what is installed
+qemu-cli vm create tulpa-repro --ttl 3600 --ssh-key ~/.ssh/id_ed25519.pub
+qemu-cli vm list
+qemu-cli vm console <id>                # Ctrl-] detaches
+qemu-cli vm destroy <id>
+qemu-cli vm reap                        # kill expired / dead instances
+```
+
+### Built-in profiles
+
+| Profile          | Arch / machine          | Boot                       | Network default |
+| ---------------- | ----------------------- | -------------------------- | --------------- |
+| `sephos-track-a` | x86_64 / q35            | qcow2 + cloud-init         | user            |
+| `sephos-track-b` | x86_64 / q35            | raw disk, `isa-debug-exit` | none            |
+| `sephos-zynq`    | arm / `xilinx-zynq-a9`  | uImage + DTB + SD rootfs   | restricted      |
+| `tulpa-dev`      | x86_64 / q35            | qcow2 + cloud-init         | user            |
+| `tulpa-repro`    | x86_64 / q35            | same image, no egress      | restricted      |
+
+Put the images in `QEMU_VM_DIR` (names in the table in `vmctl.py`), or override
+paths and add your own boards in `$QEMU_CLI_STATE_DIR/profiles.json` — see
+`deploy/profiles.example.json`. Network modes: `none` (no NIC), `restricted`
+(QEMU user net with `restrict=on`: no outbound traffic, only the SSH port
+forward), `user` (NAT to the internet).
+
+KVM is used when `/dev/kvm` is writable and the guest arch matches the host;
+otherwise TCG emulation (how `sephos-zynq` always runs).
+
+### Agent
+
+```bash
+export QEMU_AGENT_TOKEN=$(openssl rand -hex 32)
+qemu-cli agent serve --host 0.0.0.0 --port 8787 --tls-cert tls.crt --tls-key tls.key
+```
+
+| Method | Path                         | Purpose                                |
+| ------ | ---------------------------- | -------------------------------------- |
+| GET    | `/v1/health`                 | Host summary (unauthenticated)         |
+| GET    | `/v1/profiles`               | Profiles + install status              |
+| GET    | `/v1/instances`              | Live instances                         |
+| POST   | `/v1/instances`              | Boot (idempotent on `id`)              |
+| GET    | `/v1/instances/{id}`         | One instance                           |
+| DELETE | `/v1/instances/{id}`         | Tear down                              |
+| GET    | `/v1/instances/{id}/console` | WebSocket ⇄ serial console (binary)    |
+
+Every route but `/v1/health` needs `Authorization: Bearer $QEMU_AGENT_TOKEN`.
+Admission limits: `QEMU_AGENT_MAX_INSTANCES` (8), `QEMU_AGENT_MAX_MEMORY_MIB`
+(75 % of RAM), `QEMU_AGENT_MAX_CPUS`, `QEMU_AGENT_MAX_TTL` (86400). A systemd
+unit is in `deploy/qemu-agent.service`.
+
+In LoQi set `INSTANCES_PROVIDER=hybrid` (or `qemu`), `INSTANCES_QEMU_AGENT_URL`
+and `INSTANCES_QEMU_AGENT_TOKEN`.
+
+### Tests
+
+```bash
+pip install '.[test]' && pytest
+```
+
+The suite uses fake `qemu-system-*` / `qemu-img` binaries, so it runs without
+QEMU or KVM.
 
 ---
 
