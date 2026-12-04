@@ -137,7 +137,7 @@ class Profile:
     def missing_files(self) -> List[str]:
         """Files the profile needs that are not on disk yet."""
         needed = [self.base_image, self.kernel, self.dtb, self.initrd]
-        if self.boot == "iso":
+        if self.boot == "iso" or (self.boot == "kernel" and self.iso):
             needed.append(self.iso)
         if self.firmware:
             needed.append(self.firmware)
@@ -491,6 +491,9 @@ def build_command(profile: Profile, inst: Instance,
             cmd += ["-initrd", profile.resolve(profile.initrd) or ""]
         if profile.append:
             cmd += ["-append", profile.append]
+        if profile.iso:
+            # Live media: kernel booted directly, root filesystem from the ISO.
+            cmd += ["-cdrom", profile.resolve(profile.iso) or ""]
 
     if seed_iso:
         cmd += ["-drive", f"file={seed_iso},format=raw,if=virtio,readonly=on"]

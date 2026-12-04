@@ -4,7 +4,7 @@ FROM debian:bookworm-slim
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      qemu-system-x86 qemu-system-arm qemu-utils genisoimage \
+      qemu-system-x86 qemu-system-arm qemu-utils genisoimage libarchive-tools \
       python3 python3-pip ca-certificates curl tini \
  && rm -rf /var/lib/apt/lists/*
 

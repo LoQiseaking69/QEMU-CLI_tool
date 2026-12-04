@@ -29,6 +29,40 @@ fetch_tulpa_base() {
   echo "[entrypoint] tulpa-dev base ready ($got)"
 }
 
+# SephOS Track A live ISO from a URL you control (e.g. a GitHub release asset).
+#   SEPHOS_TRACKA_ISO_URL     download URL
+#   SEPHOS_TRACKA_ISO_SHA256  expected checksum (required: an unverified OS image is never installed)
+#   SEPHOS_ISO_AUTH_TOKEN     optional bearer token (private GitHub release assets:
+#                             use the API asset URL; the octet-stream header is sent)
+fetch_sephos() {
+  [ -n "${SEPHOS_TRACKA_ISO_URL:-}" ] || return 0
+  iso="$QEMU_VM_DIR/sephos-track-a.iso"
+  if [ ! -s "$iso" ]; then
+    if [ -z "${SEPHOS_TRACKA_ISO_SHA256:-}" ]; then
+      echo "[entrypoint] SEPHOS_TRACKA_ISO_SHA256 not set; refusing to install an unverified image" >&2
+      return 1
+    fi
+    tmp="$QEMU_VM_DIR/.download-sephos-track-a.iso"
+    echo "[entrypoint] fetching SephOS Track A ISO"
+    if [ -n "${SEPHOS_ISO_AUTH_TOKEN:-}" ]; then
+      curl -fsSL --retry 3 -H "Authorization: Bearer $SEPHOS_ISO_AUTH_TOKEN" \
+        -H "Accept: application/octet-stream" -o "$tmp" "$SEPHOS_TRACKA_ISO_URL"
+    else
+      curl -fsSL --retry 3 -o "$tmp" "$SEPHOS_TRACKA_ISO_URL"
+    fi
+    got=$(sha256sum "$tmp" | awk '{print $1}')
+    if [ "$got" != "$SEPHOS_TRACKA_ISO_SHA256" ]; then
+      echo "[entrypoint] SephOS ISO checksum mismatch (got $got); not installing" >&2
+      rm -f "$tmp"
+      return 1
+    fi
+    mv "$tmp" "$iso"
+  fi
+  python3 -m qemu_cli_tool.liveiso "$iso" sephos-track-a
+}
+
+fetch_sephos &
+
 if [ "${QEMU_AGENT_FETCH_TULPA_BASE:-1}" != "0" ]; then
   fetch_tulpa_base &
 fi

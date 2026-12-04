@@ -245,6 +245,14 @@ fetches the Ubuntu 24.04 minimal cloud image (checksum-verified) as the
 Cloud-init sandboxes get a passwordless-sudo `dev` user with serial-console
 autologin, so the LoQi terminal opens straight into a shell.
 
+**SephOS live ISO:** set `SEPHOS_TRACKA_ISO_URL` and
+`SEPHOS_TRACKA_ISO_SHA256` (plus `SEPHOS_ISO_AUTH_TOKEN` for a private GitHub
+release asset). The entrypoint downloads and verifies the ISO, then
+`qemu_cli_tool.liveiso` reads its GRUB config, picks the plain live entry (not
+the self-test), extracts the kernel and initrd, and writes a `sephos-track-a`
+profile that boots them directly with a serial console, keeping the ISO as the
+live root. Nothing is installed if the checksum doesn't match.
+
 The agent binds `::` (dual-stack, for IPv6-only private networks) and falls
 back to `0.0.0.0` when IPv6 is unavailable.
 
