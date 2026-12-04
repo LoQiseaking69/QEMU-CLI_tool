@@ -242,11 +242,29 @@ def make_app(token: str, limits: Optional[Limits] = None,
     return app
 
 
+def resolve_bind_host(host: str) -> str:
+    """"::" means dual-stack (Railway's private network can be IPv6-only).
+    Fall back to IPv4 on hosts with IPv6 disabled."""
+    if host != "::":
+        return host
+    import socket
+
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            s.bind(("::", 0))
+        return "::"
+    except OSError:
+        log.warning("IPv6 unavailable; binding 0.0.0.0 instead of ::")
+        return "0.0.0.0"
+
+
 def serve(host: str = "127.0.0.1", port: int = 8787,
           tls_cert: Optional[str] = None, tls_key: Optional[str] = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     token = os.environ.get("QEMU_AGENT_TOKEN", "")
     app = make_app(token)
+    host = resolve_bind_host(host)
     ssl_ctx = None
     if tls_cert and tls_key:
         ssl_ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
