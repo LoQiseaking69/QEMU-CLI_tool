@@ -137,7 +137,7 @@ class Profile:
     def missing_files(self) -> List[str]:
         """Files the profile needs that are not on disk yet."""
         needed = [self.base_image, self.kernel, self.dtb, self.initrd]
-        if self.boot == "iso":
+        if self.boot == "iso" or (self.boot == "kernel" and self.iso):
             needed.append(self.iso)
         if self.firmware:
             needed.append(self.firmware)
@@ -393,18 +393,50 @@ def list_instances() -> List[Instance]:
 # ── QEMU command construction ──────────────────────────────────────────────
 
 
+#: Serial-console autologin for the sandbox user. Sandboxes are disposable and
+#: reached only through LoQi's authenticated, audited terminal, so the console
+#: lands straight in a shell instead of a login prompt nobody has a password for.
+AUTOLOGIN_DROPIN = (
+    "[Service]\n"
+    "ExecStart=\n"
+    "ExecStart=-/sbin/agetty --autologin dev --keep-baud 115200,57600,38400,9600 %I $TERM\n"
+)
+
+
+def default_user_data(instance_id: str, ssh_keys: List[str]) -> str:
+    """cloud-config: a passwordless-sudo "dev" user, console autologin, no SSH passwords."""
+    lines = [
+        "#cloud-config",
+        f"hostname: {instance_id[:63]}",
+        "ssh_pwauth: false",
+        "users:",
+        "  - name: dev",
+        "    gecos: Sandbox user",
+        "    shell: /bin/bash",
+        "    sudo: ALL=(ALL) NOPASSWD:ALL",
+        "    lock_passwd: true",
+    ]
+    if ssh_keys:
+        lines.append("    ssh_authorized_keys:")
+        lines += [f"      - {json.dumps(k)}" for k in ssh_keys]
+    lines += [
+        "write_files:",
+        "  - path: /etc/systemd/system/serial-getty@ttyS0.service.d/autologin.conf",
+        "    content: " + json.dumps(AUTOLOGIN_DROPIN),
+        "runcmd:",
+        "  - [systemctl, daemon-reload]",
+        "  - [systemctl, restart, serial-getty@ttyS0.service]",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def _cloud_init_seed(inst_path: str, instance_id: str,
                      ssh_keys: List[str], user_data: Optional[str]) -> Optional[str]:
     """Build a NoCloud seed ISO; returns None when no ISO tool is installed."""
     seed_dir = os.path.join(inst_path, "seed")
     os.makedirs(seed_dir, exist_ok=True)
     if user_data is None:
-        lines = ["#cloud-config", f"hostname: {instance_id[:63]}",
-                 "ssh_pwauth: false"]
-        if ssh_keys:
-            lines.append("ssh_authorized_keys:")
-            lines += [f"  - {json.dumps(k)}" for k in ssh_keys]
-        user_data = "\n".join(lines) + "\n"
+        user_data = default_user_data(instance_id, ssh_keys)
     with open(os.path.join(seed_dir, "user-data"), "w") as fh:
         fh.write(user_data)
     with open(os.path.join(seed_dir, "meta-data"), "w") as fh:
@@ -459,6 +491,9 @@ def build_command(profile: Profile, inst: Instance,
             cmd += ["-initrd", profile.resolve(profile.initrd) or ""]
         if profile.append:
             cmd += ["-append", profile.append]
+        if profile.iso:
+            # Live media: kernel booted directly, root filesystem from the ISO.
+            cmd += ["-cdrom", profile.resolve(profile.iso) or ""]
 
     if seed_iso:
         cmd += ["-drive", f"file={seed_iso},format=raw,if=virtio,readonly=on"]

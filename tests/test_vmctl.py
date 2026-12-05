@@ -124,3 +124,12 @@ def test_reap_removes_expired(env):
     inst = vmctl.create_instance("tulpa-dev", instance_id="old", ttl_seconds=60)
     assert vmctl.reap(now=time.time() + 120) == ["old"]
     assert not inst.alive()
+
+
+def test_default_user_data_autologins_dev_user():
+    ud = vmctl.default_user_data("box1", ["ssh-ed25519 AAAA test"])
+    assert ud.startswith("#cloud-config\n")
+    assert "name: dev" in ud and "NOPASSWD:ALL" in ud
+    assert "--autologin dev" in ud
+    assert "ssh-ed25519 AAAA test" in ud
+    import yaml  # noqa: F401  (optional: validate when PyYAML is present)

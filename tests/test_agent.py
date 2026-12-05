@@ -80,3 +80,9 @@ async def test_memory_admission(client):
 async def test_unknown_profile_404(client):
     r = await client.post("/v1/instances", headers=AUTH, json={"profile": "nope"})
     assert r.status == 404
+
+
+def test_resolve_bind_host_passthrough_and_fallback(monkeypatch):
+    assert agent.resolve_bind_host("127.0.0.1") == "127.0.0.1"
+    got = agent.resolve_bind_host("::")
+    assert got in ("0.0.0.0", ["0.0.0.0", "::"])  # IPv4 is always served

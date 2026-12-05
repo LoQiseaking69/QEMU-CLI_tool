@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qemu-cli-tool"
-version = "2.0.0"
+version = "2.1.0"
 description = "Interactive QEMU/KVM toolkit plus a disposable-instance engine and HTTP agent (SephOS / Tulpa sandboxes for LoQi)."
 readme = "README.md"
 license = {text = "MIT"}

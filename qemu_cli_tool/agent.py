@@ -242,16 +242,34 @@ def make_app(token: str, limits: Optional[Limits] = None,
     return app
 
 
+def resolve_bind_host(host: str):
+    """"::" means both stacks. asyncio binds "::" with IPV6_V6ONLY, so IPv4
+    clients (e.g. Railway's healthcheck) would be refused; bind 0.0.0.0 and ::
+    as two sockets instead, or IPv4 alone where IPv6 is disabled."""
+    if host != "::":
+        return host
+    import socket
+
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as s:
+            s.bind(("::", 0))
+        return ["0.0.0.0", "::"]
+    except OSError:
+        log.warning("IPv6 unavailable; binding 0.0.0.0 only")
+        return "0.0.0.0"
+
+
 def serve(host: str = "127.0.0.1", port: int = 8787,
           tls_cert: Optional[str] = None, tls_key: Optional[str] = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     token = os.environ.get("QEMU_AGENT_TOKEN", "")
     app = make_app(token)
+    host = resolve_bind_host(host)
     ssl_ctx = None
     if tls_cert and tls_key:
         ssl_ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
         ssl_ctx.load_cert_chain(tls_cert, tls_key)
-    elif host not in ("127.0.0.1", "localhost", "::1"):
+    elif host not in ("127.0.0.1", "localhost", "::1"):  # str or list of hosts
         log.warning("Serving on %s without TLS: put the agent behind a TLS "
                     "proxy or pass --tls-cert/--tls-key.", host)
     web.run_app(app, host=host, port=port, ssl_context=ssl_ctx, print=None)
