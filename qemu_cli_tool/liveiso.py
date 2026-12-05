@@ -52,6 +52,12 @@ def choose_live(entries: List[Dict[str, str]]) -> Optional[Dict[str, str]]:
     return entries[0] if entries else None
 
 
+def live_user(args: str) -> Optional[str]:
+    """casper's username= is the passwordless live-session account."""
+    m = re.search(r"(?:^|\s)username=(\S+)", args)
+    return m.group(1) if m else None
+
+
 def serial_args(args: str) -> str:
     """Drop quiet/splash, then route the console to the serial port."""
     kept = [a for a in shlex.split(args) if a not in DROP_ARGS and not a.startswith("console=")]
@@ -85,7 +91,10 @@ def install(iso: str, key: str = "sephos-track-a") -> Tuple[str, Dict[str, objec
         "cloud_init": False,
         "guest_ssh_port": None,
         "default_network": "user",
-        "description": f"Live boot of {os.path.basename(iso)} ({entry['title']}), serial console.",
+        "description": (
+            f"Live boot of {os.path.basename(iso)} ({entry['title']}), serial console."
+            + (f" Log in as {user} (no password)." if (user := live_user(entry["args"])) else "")
+        ),
     }
     path = vmctl.profiles_file()
     data: Dict[str, object] = {"profiles": []}

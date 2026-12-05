@@ -50,3 +50,8 @@ def test_kernel_boot_attaches_live_iso(env, monkeypatch):
     assert argv[argv.index("-cdrom") + 1].endswith("sephos.iso")
     assert "console=ttyS0,115200n8" in argv[argv.index("-append") + 1]
     assert not any("disk.qcow2" in a for a in argv)  # live: no overlay disk
+
+
+def test_live_user():
+    assert liveiso.live_user("boot=casper username=sephos-live hostname=sephos") == "sephos-live"
+    assert liveiso.live_user("boot=casper") is None
