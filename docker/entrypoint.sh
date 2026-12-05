@@ -30,7 +30,7 @@ fetch_tulpa_base() {
 }
 
 # SephOS Track A live ISO from a URL you control (e.g. a GitHub release asset).
-#   SEPHOS_TRACKA_ISO_URL     download URL
+#   SEPHOS_TRACKA_ISO_URL     download URL, or space-separated part URLs (joined in order)
 #   SEPHOS_TRACKA_ISO_SHA256  expected checksum (required: an unverified OS image is never installed)
 #   SEPHOS_ISO_AUTH_TOKEN     optional bearer token (private GitHub release assets:
 #                             use the API asset URL; the octet-stream header is sent)
@@ -44,12 +44,17 @@ fetch_sephos() {
     fi
     tmp="$QEMU_VM_DIR/.download-sephos-track-a.iso"
     echo "[entrypoint] fetching SephOS Track A ISO"
-    if [ -n "${SEPHOS_ISO_AUTH_TOKEN:-}" ]; then
-      curl -fsSL --retry 3 -H "Authorization: Bearer $SEPHOS_ISO_AUTH_TOKEN" \
-        -H "Accept: application/octet-stream" -o "$tmp" "$SEPHOS_TRACKA_ISO_URL"
-    else
-      curl -fsSL --retry 3 -o "$tmp" "$SEPHOS_TRACKA_ISO_URL"
-    fi
+    # One URL, or several space-separated part URLs joined in order (for hosts
+    # with per-file size limits, e.g. a git branch holding 50 MB parts).
+    : > "$tmp"
+    for url in $SEPHOS_TRACKA_ISO_URL; do
+      if [ -n "${SEPHOS_ISO_AUTH_TOKEN:-}" ]; then
+        curl -fsSL --retry 3 -H "Authorization: Bearer $SEPHOS_ISO_AUTH_TOKEN" \
+          -H "Accept: application/octet-stream" "$url" >> "$tmp"
+      else
+        curl -fsSL --retry 3 "$url" >> "$tmp"
+      fi
+    done
     got=$(sha256sum "$tmp" | awk '{print $1}')
     if [ "$got" != "$SEPHOS_TRACKA_ISO_SHA256" ]; then
       echo "[entrypoint] SephOS ISO checksum mismatch (got $got); not installing" >&2
