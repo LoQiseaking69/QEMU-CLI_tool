@@ -36,12 +36,14 @@ fetch_tulpa_base() {
 #                             use the API asset URL; the octet-stream header is sent)
 fetch_sephos() {
   [ -n "${SEPHOS_TRACKA_ISO_URL:-}" ] || return 0
-  iso="$QEMU_VM_DIR/sephos-track-a.iso"
+  if [ -z "${SEPHOS_TRACKA_ISO_SHA256:-}" ]; then
+    echo "[entrypoint] SEPHOS_TRACKA_ISO_SHA256 not set; refusing to install an unverified image" >&2
+    return 1
+  fi
+  # The file name carries the checksum, so pinning a new image re-downloads it.
+  short=$(printf '%s' "$SEPHOS_TRACKA_ISO_SHA256" | cut -c1-12)
+  iso="$QEMU_VM_DIR/sephos-track-a-$short.iso"
   if [ ! -s "$iso" ]; then
-    if [ -z "${SEPHOS_TRACKA_ISO_SHA256:-}" ]; then
-      echo "[entrypoint] SEPHOS_TRACKA_ISO_SHA256 not set; refusing to install an unverified image" >&2
-      return 1
-    fi
     tmp="$QEMU_VM_DIR/.download-sephos-track-a.iso"
     echo "[entrypoint] fetching SephOS Track A ISO"
     # One URL, or several space-separated part URLs joined in order (for hosts
@@ -63,6 +65,10 @@ fetch_sephos() {
     fi
     mv "$tmp" "$iso"
   fi
+  # Drop superseded images (the volume is small).
+  for old in "$QEMU_VM_DIR"/sephos-track-a.iso "$QEMU_VM_DIR"/sephos-track-a-*.iso; do
+    [ -e "$old" ] && [ "$old" != "$iso" ] && rm -f "$old"
+  done
   python3 -m qemu_cli_tool.liveiso "$iso" sephos-track-a
 }
 
