@@ -84,4 +84,5 @@ async def test_unknown_profile_404(client):
 
 def test_resolve_bind_host_passthrough_and_fallback(monkeypatch):
     assert agent.resolve_bind_host("127.0.0.1") == "127.0.0.1"
-    assert agent.resolve_bind_host("::") in ("::", "0.0.0.0")
+    got = agent.resolve_bind_host("::")
+    assert got in ("0.0.0.0", ["0.0.0.0", "::"])  # IPv4 is always served

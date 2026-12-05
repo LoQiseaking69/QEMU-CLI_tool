@@ -242,20 +242,20 @@ def make_app(token: str, limits: Optional[Limits] = None,
     return app
 
 
-def resolve_bind_host(host: str) -> str:
-    """"::" means dual-stack (Railway's private network can be IPv6-only).
-    Fall back to IPv4 on hosts with IPv6 disabled."""
+def resolve_bind_host(host: str):
+    """"::" means both stacks. asyncio binds "::" with IPV6_V6ONLY, so IPv4
+    clients (e.g. Railway's healthcheck) would be refused; bind 0.0.0.0 and ::
+    as two sockets instead, or IPv4 alone where IPv6 is disabled."""
     if host != "::":
         return host
     import socket
 
     try:
         with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as s:
-            s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
             s.bind(("::", 0))
-        return "::"
+        return ["0.0.0.0", "::"]
     except OSError:
-        log.warning("IPv6 unavailable; binding 0.0.0.0 instead of ::")
+        log.warning("IPv6 unavailable; binding 0.0.0.0 only")
         return "0.0.0.0"
 
 
@@ -269,7 +269,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787,
     if tls_cert and tls_key:
         ssl_ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
         ssl_ctx.load_cert_chain(tls_cert, tls_key)
-    elif host not in ("127.0.0.1", "localhost", "::1"):
+    elif host not in ("127.0.0.1", "localhost", "::1"):  # str or list of hosts
         log.warning("Serving on %s without TLS: put the agent behind a TLS "
                     "proxy or pass --tls-cert/--tls-key.", host)
     web.run_app(app, host=host, port=port, ssl_context=ssl_ctx, print=None)
