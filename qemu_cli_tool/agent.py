@@ -182,6 +182,11 @@ def make_app(token: str, limits: Optional[Limits] = None,
             return _json_error(502, f"Console unavailable: {exc}")
         ws = web.WebSocketResponse(heartbeat=25, max_msg_size=1 << 20)
         await ws.prepare(req)
+        # Replay what the guest printed before this connection (the serial
+        # socket itself only carries output produced while someone listens).
+        backlog = await asyncio.to_thread(vmctl.console_backlog, inst)
+        if backlog:
+            await ws.send_bytes(backlog)
 
         async def pump_out() -> None:
             try:

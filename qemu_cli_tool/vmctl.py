@@ -162,25 +162,27 @@ BUILTIN_PROFILES: Dict[str, Profile] = {
     for p in [
         Profile(
             key="sephos-track-a",
-            label="SephOS · Track A (Linux LTS desktop/dev)",
+            label="SephOS · Track A (Tulpa on the Linux LTS kernel)",
             arch="x86_64",
             machine="q35",
             base_image="sephos-track-a.qcow2",
             overlay_size_gb=32,
             cloud_init=True,
             default_network="user",
-            description="Deployable SephOS PC build on the Linux LTS kernel, "
-            "with Tulpa, .RAV IDE and TulpaTutor preinstalled.",
+            description="Deployable SephOS PC build: services written in Tulpa on "
+            "the Linux LTS kernel, with Tulpa, .RAV IDE and the walking-raven boot. "
+            "The entrypoint replaces this with a live-ISO profile when "
+            "SEPHOS_TRACKA_ISO_URL is set.",
             tags=["sephos", "track-a", "tulpa", "desktop"],
         ),
         Profile(
             key="sephos-track-b",
-            label="SephOS · Track B (native Rust kernel)",
+            label="SephOS · Track B (Tulpa kernel)",
             arch="x86_64",
             machine="q35",
-            base_image="sephos-track-b.img",
-            base_format="raw",
-            disk_interface="ide",
+            boot="iso",
+            iso="sephos-track-b.iso",
+            disk_interface="none",
             guest_ssh_port=None,
             default_network="none",
             extra_args=[
@@ -188,9 +190,10 @@ BUILTIN_PROFILES: Dict[str, Profile] = {
                 "isa-debug-exit,iobase=0xf4,iosize=0x04",
                 "-no-reboot",
             ],
-            description="Research kernel. Serial console only; the guest can "
-            "exit QEMU through isa-debug-exit for test harnesses.",
-            tags=["sephos", "track-b", "rust", "kernel"],
+            description="Freestanding x86-64 kernel written in Tulpa (no C runtime), "
+            "booted by GRUB via Multiboot2. Serial console only: it prints its "
+            "early-init report and SEPHOS-TRACKB-BOOT-OK, then halts.",
+            tags=["sephos", "track-b", "tulpa", "kernel"],
         ),
         Profile(
             key="sephos-zynq",
@@ -335,6 +338,11 @@ class Instance:
         return os.path.join(self.path, "console.sock")
 
     @property
+    def console_log(self) -> str:
+        """Everything the guest wrote to its serial port (QEMU's chardev log)."""
+        return os.path.join(self.path, "console.log")
+
+    @property
     def qmp_socket(self) -> str:
         return os.path.join(self.path, "qmp.sock")
 
@@ -461,7 +469,10 @@ def build_command(profile: Profile, inst: Instance,
            "-machine", profile.machine, "-smp", str(inst.cpus),
            "-m", str(inst.memory_mib), "-display", "none",
            "-monitor", "none",
-           "-chardev", f"socket,id=con0,path={inst.console_socket},server=on,wait=off",
+           # logfile keeps what the guest printed before anyone attached (a
+           # kernel that prints its boot report and halts, early boot messages)
+           "-chardev", f"socket,id=con0,path={inst.console_socket},server=on,wait=off,"
+                       f"logfile={inst.console_log},logappend=on",
            "-serial", "chardev:con0",
            "-qmp", f"unix:{inst.qmp_socket},server=on,wait=off",
            "-pidfile", os.path.join(inst.path, "qemu.pid"),
@@ -729,3 +740,15 @@ def host_summary() -> Dict[str, Any]:
         "allocated_cpus": sum(i.cpus for i in insts),
     }
 
+
+
+def console_backlog(inst: Instance, limit: int = 64 * 1024) -> bytes:
+    """The last ``limit`` bytes the guest printed, for a console that just attached."""
+    try:
+        with open(inst.console_log, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - limit))
+            return fh.read()
+    except OSError:
+        return b""

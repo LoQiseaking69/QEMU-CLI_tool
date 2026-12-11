@@ -85,7 +85,7 @@ def env(tmp_path, monkeypatch):
     _exe(bins / "qemu-img", FAKE_IMG)
     vms = tmp_path / "VMs"
     (vms / "sephos-zynq").mkdir(parents=True)
-    for f in ("tulpa-dev.qcow2", "sephos-track-a.qcow2", "sephos-track-b.img",
+    for f in ("tulpa-dev.qcow2", "sephos-track-a.qcow2", "sephos-track-b.iso",
               "sephos-zynq/uImage", "sephos-zynq/zynq-zed.dtb",
               "sephos-zynq/rootfs.img"):
         (vms / f).write_text("x")

@@ -29,47 +29,63 @@ fetch_tulpa_base() {
   echo "[entrypoint] tulpa-dev base ready ($got)"
 }
 
-# SephOS Track A live ISO from a URL you control (e.g. a GitHub release asset).
-#   SEPHOS_TRACKA_ISO_URL     download URL, or space-separated part URLs (joined in order)
-#   SEPHOS_TRACKA_ISO_SHA256  expected checksum (required: an unverified OS image is never installed)
-#   SEPHOS_ISO_AUTH_TOKEN     optional bearer token (private GitHub release assets:
-#                             use the API asset URL; the octet-stream header is sent)
-fetch_sephos() {
-  [ -n "${SEPHOS_TRACKA_ISO_URL:-}" ] || return 0
-  if [ -z "${SEPHOS_TRACKA_ISO_SHA256:-}" ]; then
-    echo "[entrypoint] SEPHOS_TRACKA_ISO_SHA256 not set; refusing to install an unverified image" >&2
+# SephOS images from URLs you control (e.g. a git branch of 50 MB parts, or a
+# GitHub release asset). Both tracks are the Tulpa builds of SephOS:
+#   SEPHOS_TRACKA_ISO_URL / _SHA256  Track A live ISO (Tulpa services, Linux LTS kernel)
+#   SEPHOS_TRACKB_ISO_URL / _SHA256  Track B kernel ISO (the kernel written in Tulpa)
+#   SEPHOS_ISO_AUTH_TOKEN            optional bearer token for private release assets
+# A URL value may be several space-separated part URLs, joined in order. An image
+# whose checksum doesn't match is never installed.
+fetch_iso() {  # <track a|b> <url> <sha256>  → prints the installed path
+  track=$1 urls=$2 want=$3
+  if [ -z "$want" ]; then
+    echo "[entrypoint] SEPHOS_TRACK$(echo "$track" | tr ab AB)_ISO_SHA256 not set; refusing to install an unverified image" >&2
     return 1
   fi
   # The file name carries the checksum, so pinning a new image re-downloads it.
-  short=$(printf '%s' "$SEPHOS_TRACKA_ISO_SHA256" | cut -c1-12)
-  iso="$QEMU_VM_DIR/sephos-track-a-$short.iso"
+  short=$(printf '%s' "$want" | cut -c1-12)
+  iso="$QEMU_VM_DIR/sephos-track-$track-$short.iso"
   if [ ! -s "$iso" ]; then
-    tmp="$QEMU_VM_DIR/.download-sephos-track-a.iso"
-    echo "[entrypoint] fetching SephOS Track A ISO"
-    # One URL, or several space-separated part URLs joined in order (for hosts
-    # with per-file size limits, e.g. a git branch holding 50 MB parts).
+    tmp="$QEMU_VM_DIR/.download-sephos-track-$track.iso"
+    echo "[entrypoint] fetching SephOS Track $(echo "$track" | tr ab AB) ISO" >&2
     : > "$tmp"
-    for url in $SEPHOS_TRACKA_ISO_URL; do
+    for url in $urls; do
       if [ -n "${SEPHOS_ISO_AUTH_TOKEN:-}" ]; then
         curl -fsSL --retry 3 -H "Authorization: Bearer $SEPHOS_ISO_AUTH_TOKEN" \
-          -H "Accept: application/octet-stream" "$url" >> "$tmp"
+          -H "Accept: application/octet-stream" "$url" >> "$tmp" || { rm -f "$tmp"; return 1; }
       else
-        curl -fsSL --retry 3 "$url" >> "$tmp"
+        curl -fsSL --retry 3 "$url" >> "$tmp" || { rm -f "$tmp"; return 1; }
       fi
     done
     got=$(sha256sum "$tmp" | awk '{print $1}')
-    if [ "$got" != "$SEPHOS_TRACKA_ISO_SHA256" ]; then
-      echo "[entrypoint] SephOS ISO checksum mismatch (got $got); not installing" >&2
+    if [ "$got" != "$want" ]; then
+      echo "[entrypoint] Track $track ISO checksum mismatch (got $got); not installing" >&2
       rm -f "$tmp"
       return 1
     fi
     mv "$tmp" "$iso"
   fi
   # Drop superseded images (the volume is small).
-  for old in "$QEMU_VM_DIR"/sephos-track-a.iso "$QEMU_VM_DIR"/sephos-track-a-*.iso; do
+  for old in "$QEMU_VM_DIR"/sephos-track-$track-*.iso; do
     [ -e "$old" ] && [ "$old" != "$iso" ] && rm -f "$old"
   done
-  python3 -m qemu_cli_tool.liveiso "$iso" sephos-track-a
+  printf '%s\n' "$iso"
+}
+
+fetch_sephos() {
+  if [ -n "${SEPHOS_TRACKA_ISO_URL:-}" ]; then
+    rm -f "$QEMU_VM_DIR/sephos-track-a.iso"   # pre-checksum-name leftover
+    if iso=$(fetch_iso a "$SEPHOS_TRACKA_ISO_URL" "${SEPHOS_TRACKA_ISO_SHA256:-}"); then
+      python3 -m qemu_cli_tool.liveiso "$iso" sephos-track-a
+    fi
+  fi
+  if [ -n "${SEPHOS_TRACKB_ISO_URL:-}" ]; then
+    if iso=$(fetch_iso b "$SEPHOS_TRACKB_ISO_URL" "${SEPHOS_TRACKB_ISO_SHA256:-}"); then
+      # the built-in sephos-track-b profile boots QEMU_VM_DIR/sephos-track-b.iso
+      ln -sfn "$(basename "$iso")" "$QEMU_VM_DIR/sephos-track-b.iso"
+      echo "[entrypoint] sephos-track-b: Tulpa kernel ISO $(basename "$iso")"
+    fi
+  fi
 }
 
 fetch_sephos &

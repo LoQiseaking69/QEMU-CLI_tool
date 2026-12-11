@@ -1,6 +1,6 @@
 import pytest
 
-from qemu_cli_tool import agent
+from qemu_cli_tool import agent, vmctl
 
 TOKEN = "t" * 32
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -86,3 +86,19 @@ def test_resolve_bind_host_passthrough_and_fallback(monkeypatch):
     assert agent.resolve_bind_host("127.0.0.1") == "127.0.0.1"
     got = agent.resolve_bind_host("::")
     assert got in ("0.0.0.0", ["0.0.0.0", "::"])  # IPv4 is always served
+
+
+async def test_console_replays_backlog(client):
+    """Output printed before anyone attached (e.g. the Track B kernel's boot
+    report, after which it halts) is replayed when the console connects."""
+    r = await client.post("/v1/instances", headers=AUTH, json={
+        "id": "kern1", "profile": "sephos-track-b", "memoryMib": 256})
+    assert r.status == 201, await r.text()
+    inst = vmctl.load_instance("kern1")
+    with open(inst.console_log, "wb") as fh:
+        fh.write(b"SephOS Track B kernel 0.3.0\r\nSEPHOS-TRACKB-BOOT-OK\r\n")
+    ws = await client.ws_connect("/v1/instances/kern1/console", headers=AUTH)
+    first = await ws.receive_bytes(timeout=5)
+    assert b"SEPHOS-TRACKB-BOOT-OK" in first
+    await ws.close()
+    await client.delete("/v1/instances/kern1", headers=AUTH)
