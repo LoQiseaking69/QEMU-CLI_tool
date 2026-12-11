@@ -96,6 +96,9 @@ def test_track_b_has_no_network_and_debug_exit(env):
     assert argv[argv.index("-nic") + 1] == "none"
     assert "isa-debug-exit,iobase=0xf4,iosize=0x04" in argv
     assert inst.ssh_port is None
+    # the Tulpa kernel boots from its GRUB ISO; there is no disk
+    assert argv[argv.index("-cdrom") + 1].endswith("sephos-track-b.iso")
+    assert not any(a.startswith("file=") and "disk.qcow2" in a for a in argv)
 
 
 def test_missing_profile_files_refused(env):
