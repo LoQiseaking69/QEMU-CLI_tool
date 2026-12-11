@@ -55,3 +55,28 @@ def test_kernel_boot_attaches_live_iso(env, monkeypatch):
 def test_live_user():
     assert liveiso.live_user("boot=casper username=sephos-live hostname=sephos") == "sephos-live"
     assert liveiso.live_user("boot=casper") is None
+
+
+def test_alias_reuses_live_media_with_its_own_network(env, monkeypatch):
+    import json
+    vms = env / "VMs"
+    for f in ("sephos.iso", "k/vmlinuz", "k/initrd"):
+        (vms / f).parent.mkdir(parents=True, exist_ok=True)
+        (vms / f).write_text("x")
+    path = env / "profiles.json"
+    path.write_text(json.dumps({"profiles": [{
+        "key": "sephos-track-a", "boot": "kernel", "iso": "sephos.iso",
+        "kernel": "k/vmlinuz", "initrd": "k/initrd", "base_image": None,
+        "append": "boot=casper console=ttyS0,115200n8", "cloud_init": False,
+        "guest_ssh_port": None, "default_network": "user"}]}))
+    monkeypatch.setenv("QEMU_CLI_PROFILES", str(path))
+    liveiso.alias("sephos-track-a", "tulpa-repro", "restricted", "Tulpa repro sandbox (SephOS, offline)")
+    a, r = vmctl.get_profile("sephos-track-a"), vmctl.get_profile("tulpa-repro")
+    assert r.boot == "kernel" and r.kernel == a.kernel and r.iso == a.iso and r.append == a.append
+    assert r.default_network == "restricted" and not r.cloud_init and r.base_image is None
+    assert r.label == "Tulpa repro sandbox (SephOS, offline)"
+    inst = vmctl.create_instance("tulpa-repro", instance_id="rp1", memory_mib=512, ttl_seconds=120)
+    assert inst.network == "restricted"
+    argv = json.load(open(inst.path + "/argv.json"))
+    assert argv[argv.index("-kernel") + 1].endswith("k/vmlinuz")
+    assert any("restrict=on" in x for x in argv)

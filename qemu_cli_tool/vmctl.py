@@ -215,29 +215,30 @@ BUILTIN_PROFILES: Dict[str, Profile] = {
         ),
         Profile(
             key="tulpa-dev",
-            label="Tulpa developer VM",
+            label="Tulpa developer VM (SephOS)",
             arch="x86_64",
             machine="q35",
             base_image="tulpa-dev.qcow2",
             overlay_size_gb=24,
             cloud_init=True,
             default_network="user",
-            description="Ubuntu LTS with the Tulpa toolchain, HermiSim and "
-            "the Tulpa robotics middleware for building and testing packages.",
-            tags=["tulpa", "dev"],
+            description="SephOS Track A with the Tulpa 3.6 toolchain for building "
+            "and testing Tulpa packages, with internet access. The entrypoint "
+            "points this at the SephOS live ISO when SEPHOS_TRACKA_ISO_URL is set.",
+            tags=["tulpa", "dev", "sephos"],
         ),
         Profile(
             key="tulpa-repro",
-            label="Tulpa issue reproduction sandbox",
+            label="Tulpa repro sandbox (SephOS, offline)",
             arch="x86_64",
             machine="q35",
             base_image="tulpa-dev.qcow2",
             overlay_size_gb=16,
             cloud_init=True,
             default_network="restricted",
-            description="Same image as tulpa-dev but with no outbound network: "
+            description="The same SephOS / Tulpa build with no outbound network: "
             "reproduce a reported issue against a clean, known build.",
-            tags=["tulpa", "repro", "support"],
+            tags=["tulpa", "repro", "support", "sephos"],
         ),
     ]
 }
