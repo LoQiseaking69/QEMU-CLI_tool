@@ -58,10 +58,18 @@ def live_user(args: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
+# Under software emulation (TCG, e.g. on Railway) udev can take longer than systemd's
+# default 90 s to announce ttyS0; serial-getty then fails its dependency and the web
+# terminal never gets a login prompt. Give devices ten minutes.
+SLOW_HOST_ARGS = ["systemd.default_device_timeout_sec=600"]
+
+
 def serial_args(args: str) -> str:
-    """Drop quiet/splash, then route the console to the serial port."""
-    kept = [a for a in shlex.split(args) if a not in DROP_ARGS and not a.startswith("console=")]
-    return " ".join(kept + ["console=tty0", "console=ttyS0,115200n8"])
+    """Drop quiet/splash, route the console to the serial port, tolerate slow hosts."""
+    kept = [a for a in shlex.split(args)
+            if a not in DROP_ARGS and not a.startswith("console=")
+            and not a.startswith("systemd.default_device_timeout_sec=")]
+    return " ".join(kept + SLOW_HOST_ARGS + ["console=tty0", "console=ttyS0,115200n8"])
 
 
 def _bsdtar_extract(iso: str, members: List[str], dest: str) -> None:

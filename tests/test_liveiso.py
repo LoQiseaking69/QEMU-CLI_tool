@@ -26,7 +26,7 @@ def test_picks_live_entry_not_selftest():
 
 def test_serial_args():
     assert liveiso.serial_args("boot=casper quiet splash --- console=tty1") == (
-        "boot=casper console=tty0 console=ttyS0,115200n8")
+        "boot=casper systemd.default_device_timeout_sec=600 console=tty0 console=ttyS0,115200n8")
 
 
 def test_kernel_boot_attaches_live_iso(env, monkeypatch):
