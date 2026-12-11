@@ -7,7 +7,7 @@ mkdir -p "$QEMU_VM_DIR" "$QEMU_CLI_STATE_DIR"
 # Records of VMs that died with the previous container are cleared on start.
 qemu-cli vm reap || true
 
-# Tulpa dev / repro base: Ubuntu 24.04 minimal cloud image (cloud-init boots it
+# Fallback Tulpa dev / repro base when no SephOS image is configured: Ubuntu 24.04 minimal cloud image (cloud-init boots it
 # with the sandbox "dev" user and console autologin). Checksum-verified; set
 # QEMU_AGENT_FETCH_TULPA_BASE=0 to manage the image yourself.
 fetch_tulpa_base() {
@@ -77,6 +77,15 @@ fetch_sephos() {
     rm -f "$QEMU_VM_DIR/sephos-track-a.iso"   # pre-checksum-name leftover
     if iso=$(fetch_iso a "$SEPHOS_TRACKA_ISO_URL" "${SEPHOS_TRACKA_ISO_SHA256:-}"); then
       python3 -m qemu_cli_tool.liveiso "$iso" sephos-track-a
+      # The Tulpa dev / repro boxes run the same Tulpa build of SephOS (Tulpa 3.6
+      # toolchain, Tulpa services) instead of a stock Ubuntu cloud image.
+      python3 -m qemu_cli_tool.liveiso --alias sephos-track-a tulpa-dev user \
+        "Tulpa developer VM (SephOS)" \
+        "SephOS Track A live with the Tulpa 3.6 toolchain, internet access. Log in as sephos-live (no password)."
+      python3 -m qemu_cli_tool.liveiso --alias sephos-track-a tulpa-repro restricted \
+        "Tulpa repro sandbox (SephOS, offline)" \
+        "The same SephOS / Tulpa build with no outbound network, for reproducing a reported issue. Log in as sephos-live (no password)."
+      rm -f "$QEMU_VM_DIR/tulpa-dev.qcow2"   # the old Ubuntu base is no longer used
     fi
   fi
   if [ -n "${SEPHOS_TRACKB_ISO_URL:-}" ]; then
@@ -90,7 +99,8 @@ fetch_sephos() {
 
 fetch_sephos &
 
-if [ "${QEMU_AGENT_FETCH_TULPA_BASE:-1}" != "0" ]; then
+# Without a SephOS image the Tulpa boxes fall back to the Ubuntu cloud image.
+if [ -z "${SEPHOS_TRACKA_ISO_URL:-}" ] && [ "${QEMU_AGENT_FETCH_TULPA_BASE:-1}" != "0" ]; then
   fetch_tulpa_base &
 fi
 

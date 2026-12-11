@@ -118,8 +118,39 @@ def install(iso: str, key: str = "sephos-track-a") -> Tuple[str, Dict[str, objec
     return entry["title"], override
 
 
+def alias(src_key: str, key: str, network: str, label: Optional[str] = None,
+          description: Optional[str] = None) -> Dict[str, object]:
+    """Add profile ``key`` booting the same live media as ``src_key`` (same kernel,
+    initrd and ISO, nothing extracted twice) with its own network posture."""
+    if network not in vmctl.NETWORK_MODES:
+        raise vmctl.VmError(f"Network must be one of {', '.join(vmctl.NETWORK_MODES)}.")
+    path = vmctl.profiles_file()
+    with open(path) as fh:
+        data = json.load(fh)
+    profiles = [p for p in data.get("profiles", []) if p.get("key") != key]
+    src = next((p for p in profiles if p.get("key") == src_key), None)
+    if not src:
+        raise vmctl.VmError(f"Profile '{src_key}' is not installed from a live ISO yet", 409)
+    entry = dict(src, key=key, default_network=network)
+    if label:
+        entry["label"] = label
+    if description:
+        entry["description"] = description
+    profiles.append(entry)
+    data["profiles"] = profiles
+    with open(path, "w") as fh:
+        json.dump(data, fh, indent=2)
+    return entry
+
+
 if __name__ == "__main__":  # pragma: no cover - thin CLI
-    iso_path = sys.argv[1]
-    profile_key = sys.argv[2] if len(sys.argv) > 2 else "sephos-track-a"
-    title, prof = install(iso_path, profile_key)
-    print(f"[liveiso] {profile_key}: booting '{title}' with: {prof['append']}")
+    if sys.argv[1] == "--alias":
+        # --alias SRC KEY NETWORK [LABEL] [DESCRIPTION]
+        a = sys.argv[2:]
+        e = alias(a[0], a[1], a[2], a[3] if len(a) > 3 else None, a[4] if len(a) > 4 else None)
+        print(f"[liveiso] {e['key']}: same live media as {a[0]}, network {e['default_network']}")
+    else:
+        iso_path = sys.argv[1]
+        profile_key = sys.argv[2] if len(sys.argv) > 2 else "sephos-track-a"
+        title, prof = install(iso_path, profile_key)
+        print(f"[liveiso] {profile_key}: booting '{title}' with: {prof['append']}")

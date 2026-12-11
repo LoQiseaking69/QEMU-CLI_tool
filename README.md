@@ -197,7 +197,7 @@ qemu-cli vm reap                        # kill expired / dead instances
 | `sephos-track-a` | x86_64 / q35            | live ISO (or qcow2 + cloud-init) | user      |
 | `sephos-track-b` | x86_64 / q35            | Tulpa kernel ISO, `isa-debug-exit` | none    |
 | `sephos-zynq`    | arm / `xilinx-zynq-a9`  | uImage + DTB + SD rootfs   | restricted      |
-| `tulpa-dev`      | x86_64 / q35            | qcow2 + cloud-init         | user            |
+| `tulpa-dev`      | x86_64 / q35            | SephOS live (or qcow2 + cloud-init) | user   |
 | `tulpa-repro`    | x86_64 / q35            | same image, no egress      | restricted      |
 
 Put the images in `QEMU_VM_DIR` (names in the table in `vmctl.py`), or override
@@ -239,9 +239,11 @@ and `INSTANCES_QEMU_AGENT_TOKEN`.
 The `Dockerfile` runs the agent with QEMU, using KVM when `/dev/kvm` is passed
 in and software emulation (TCG) otherwise, which is how it runs on Railway.
 Mount a volume at `/data` (images in `/data/vms`, instance state in
-`/data/state`) and set `QEMU_AGENT_TOKEN`. On first start, the entrypoint
-fetches the Ubuntu 24.04 minimal cloud image (checksum-verified) as the
-`tulpa-dev` / `tulpa-repro` base, unless `QEMU_AGENT_FETCH_TULPA_BASE=0`.
+`/data/state`) and set `QEMU_AGENT_TOKEN`. When a SephOS Track A image is
+configured (below), `tulpa-dev` and `tulpa-repro` boot that same Tulpa build of
+SephOS: internet for `tulpa-dev`, no egress for `tulpa-repro`. Without one, the
+entrypoint fetches the Ubuntu 24.04 minimal cloud image (checksum-verified) as
+their base, unless `QEMU_AGENT_FETCH_TULPA_BASE=0`.
 Cloud-init sandboxes get a passwordless-sudo `dev` user with serial-console
 autologin, so the LoQi terminal opens straight into a shell.
 
