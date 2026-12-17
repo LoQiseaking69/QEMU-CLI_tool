@@ -222,7 +222,7 @@ BUILTIN_PROFILES: Dict[str, Profile] = {
             overlay_size_gb=24,
             cloud_init=True,
             default_network="user",
-            description="SephOS Track A with the Tulpa 3.6 toolchain for building "
+            description="SephOS Track A with the Tulpa 3.7 toolchain for building "
             "and testing Tulpa packages, with internet access. The entrypoint "
             "points this at the SephOS live ISO when SEPHOS_TRACKA_ISO_URL is set.",
             tags=["tulpa", "dev", "sephos"],
