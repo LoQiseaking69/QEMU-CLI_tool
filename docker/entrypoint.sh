@@ -77,11 +77,11 @@ fetch_sephos() {
     rm -f "$QEMU_VM_DIR/sephos-track-a.iso"   # pre-checksum-name leftover
     if iso=$(fetch_iso a "$SEPHOS_TRACKA_ISO_URL" "${SEPHOS_TRACKA_ISO_SHA256:-}"); then
       python3 -m qemu_cli_tool.liveiso "$iso" sephos-track-a
-      # The Tulpa dev / repro boxes run the same Tulpa build of SephOS (Tulpa 3.6
+      # The Tulpa dev / repro boxes run the same Tulpa build of SephOS (Tulpa 3.7
       # toolchain, Tulpa services) instead of a stock Ubuntu cloud image.
       python3 -m qemu_cli_tool.liveiso --alias sephos-track-a tulpa-dev user \
         "Tulpa developer VM (SephOS)" \
-        "SephOS Track A live with the Tulpa 3.6 toolchain, internet access. Log in as sephos-live (no password)."
+        "SephOS Track A live with the Tulpa 3.7 toolchain, internet access. Log in as sephos-live (no password)."
       python3 -m qemu_cli_tool.liveiso --alias sephos-track-a tulpa-repro restricted \
         "Tulpa repro sandbox (SephOS, offline)" \
         "The same SephOS / Tulpa build with no outbound network, for reproducing a reported issue. Log in as sephos-live (no password)."
